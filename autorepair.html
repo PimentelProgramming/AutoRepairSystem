@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car Repair Shop System PRO</title>
+<style>
+body{font-family:Arial;margin:0;background:#f3f4f6}
+header{background:#111827;color:white;padding:10px;text-align:center}
+.container{padding:10px}
+button{padding:8px;border:none;border-radius:6px;background:#2563eb;color:white;margin:2px}
+input,select,textarea{width:100%;padding:6px;margin:3px 0;border:1px solid #ccc;border-radius:4px}
+table{width:100%;border-collapse:collapse;background:white;font-size:12px}
+th,td{border:1px solid #ddd;padding:5px}
+th{background:#111827;color:white}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.tab{display:none}
+.active{display:block}
+</style>
+</head>
+<body>
+<header><h2>Car Repair Shop System PRO</h2></header>
+<div class="container">
+<div class="tabs">
+<button onclick="showTab('login')">Login</button>
+<button onclick="showTab('customers')">Customers</button>
+<button onclick="showTab('vehicles')">Vehicles</button>
+<button onclick="showTab('tickets')">Repair Tickets</button>
+<button onclick="showTab('pos')">Parts POS</button>
+<button onclick="showTab('inventory')">Inventory</button>
+<button onclick="showTab('dashboard')">Dashboard</button>
+</div>
+
+<div id="login" class="tab active">
+<h3>Login</h3>
+<input id="loginUser" placeholder="Username">
+<input id="loginPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p id="loginMsg" style="color:red"></p>
+</div>
+
+<div id="customers" class="tab">
+<h3>Customer Section</h3>
+<input id="custName" placeholder="Customer Name">
+<input id="custPhone" placeholder="Phone Number">
+<button onclick="addCustomer()">Add Customer</button>
+<table id="custTable"><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div id="vehicles" class="tab">
+<h3>Vehicle Section</h3>
+<input id="vehCustomer" placeholder="Customer ID">
+<input id="vehMakeModel" placeholder="Make/Model">
+<input id="vehVIN" placeholder="VIN">
+<button onclick="addVehicle()">Add Vehicle</button>
+<table id="vehTable"><thead><tr><th>ID</th><th>Customer ID</th><th>Make/Model</th><th>VIN</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div id="tickets" class="tab">
+<h3>Create Repair Ticket</h3>
+<select id="ticketCustomer"></select>
+<select id="ticketVehicle"></select>
+<textarea id="issue" placeholder="Issue / Notes"></textarea>
+<label>Multiple Photos</label>
+<input type="file" id="photos" multiple accept="image/*">
+<button onclick="addTicket()">Add Ticket</button>
+<table id="ticketTable"><thead><tr><th>ID</th><th>Customer</th><th>Vehicle</th><th>Photos</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div id="pos" class="tab">
+<h3>Parts Point of Sale</h3>
+<select id="posItem"></select>
+<input id="qty" type="number" value="1">
+<button onclick="addToCart()">Add</button>
+<ul id="cart"></ul>
+Total: $<span id="total">0</span><br>
+<button onclick="printInvoice()">Invoice</button>
+</div>
+
+<div id="inventory" class="tab">
+<h3>Inventory</h3>
+<input id="invName" placeholder="Part Name">
+<input id="invPrice" placeholder="Price" type="number">
+<input id="invQty" placeholder="Qty" type="number">
+<button onclick="addInventory()">Add Part</button>
+<table id="invTable"><thead><tr><th>Part</th><th>Price</th><th>Qty</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div id="dashboard" class="tab">
+<h3>Dashboard</h3>
+<h4>User Management</h4>
+<input id="newUser" placeholder="Username">
+<input id="newPass" type="password" placeholder="Password">
+<select id="newRole">
+<option value="staff">Staff</option>
+<option value="manager">Manager</option>
+</select>
+<button id="addUserBtn" onclick="addUser()">Add User</button>
+<table id="userTable"><thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody></tbody></table>
+<hr>
+<p>Total Customers: <span id="statCustomers"></span></p>
+<p>Total Vehicles: <span id="statVehicles"></span></p>
+<p>Total Repair Tickets: <span id="statTickets"></span></p>
+<p>Total Inventory Items: <span id="statInventory"></span></p>
+</div>
+
+</div>
+
+<script>
+let loggedIn=false;
+let currentUser='';
+let users=JSON.parse(localStorage.getItem('users')||'[]');
+if(users.length===0){ users.push({username:'manager', password:'admin123', role:'manager'}); localStorage.setItem('users',JSON.stringify(users)); }
+let customers=JSON.parse(localStorage.getItem('customers')||'[]');
+let vehicles=JSON.parse(localStorage.getItem('vehicles')||'[]');
+let tickets=JSON.parse(localStorage.getItem('tickets')||'[]');
+let inventory=[];
+let cart=[];
+
+function showTab(t){ if(!loggedIn && t!=='login'){ alert('Please login first'); return; }
+ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+ document.getElementById(t).classList.add('active');
+}
+
+function login(){
+ const u=loginUser.value;
+ const p=loginPass.value;
+ const valid=users.find(x=>x.username===u && x.password===p);
+ if(valid){ loggedIn=true; currentUser=valid.username; document.getElementById('loginMsg').innerText=''; showTab('dashboard'); renderUsers();
+ document.getElementById('addUserBtn').disabled = (valid.role !== 'manager'); }
+ else{ document.getElementById('loginMsg').innerText='Invalid credentials'; }
+}
+
+function addUser(){
+ const user = users.find(x=>x.username===currentUser);
+ if(user.role!=='manager'){ alert('Only manager can add users'); return; }
+ const role = document.getElementById('newRole').value;
+ if(newUser.value && newPass.value){ users.push({username:newUser.value,password:newPass.value, role:role}); save(); renderUsers(); newUser.value=''; newPass.value=''; document.getElementById('newRole').value='staff'; }
+}
+
+function renderUsers(){ const tb=document.querySelector('#userTable tbody'); tb.innerHTML='';
+ users.forEach((u,idx)=>{ const r=tb.insertRow(); r.insertCell().innerText=u.username; r.insertCell().innerText=u.role; r.insertCell().innerHTML=`<button onclick="deleteUser(${idx})">Delete</button>`; });}
+function deleteUser(idx){ users.splice(idx,1); save(); renderUsers();}
+
+function save(){ localStorage.setItem('users',JSON.stringify(users));
+ localStorage.setItem('customers',JSON.stringify(customers));
+ localStorage.setItem('vehicles',JSON.stringify(vehicles));
+ localStorage.setItem('tickets',JSON.stringify(tickets));
+ localStorage.setItem('inventory',JSON.stringify(inventory)); }
+function updateStats(){ document.getElementById('statCustomers').innerText=customers.length;
+ document.getElementById('statVehicles').innerText=vehicles.length;
+ document.getElementById('statTickets').innerText=tickets.length;
+ document.getElementById('statInventory').innerText=inventory.length; }
+</script>
+</body>
+</html>
